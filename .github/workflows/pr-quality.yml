@@ -33,6 +33,7 @@ jobs:
       - name: Verify Academy models and database contracts
         run: |
           node scripts/test_academy_course_model.cjs
+          node --test scripts/test_password_auth.cjs
           python3 scripts/audit_academy_release.py
           python3 scripts/test_academy_schema_contracts.py
       - name: Exercise operations and RLS on a clean PostgreSQL schema
