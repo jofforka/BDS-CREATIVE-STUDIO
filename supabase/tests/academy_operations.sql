@@ -27,6 +27,7 @@ declare
   attempt uuid := 'eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee';
   student uuid := auth.uid();
   question uuid;
+  certificate_code text;
   result public.academy_assessment_attempts%rowtype;
 begin
   select id into strict course from public.academy_courses where slug='test-course';
@@ -44,7 +45,31 @@ begin
   if result.score_percent <> 100 or not result.passed then raise exception 'Quiz grading failed'; end if;
   result := public.academy_grade_quiz(quiz,attempt,jsonb_build_object(question::text,0));
   if result.attempt_number <> 1 then raise exception 'Retry consumed another attempt'; end if;
-  if public.academy_issue_certificate(course) is null then raise exception 'Certificate missing'; end if;
+  certificate_code := public.academy_issue_certificate(course);
+  if certificate_code is null then raise exception 'Certificate missing'; end if;
+  if exists(select 1 from public.academy_verify_certificate(certificate_code)) then
+    raise exception 'Certificate leaked before consent';
+  end if;
+  perform public.academy_set_certificate_sharing(certificate_code,true);
+  perform set_config('bds.test_certificate_code',certificate_code,true);
+end;
+$$;
+set local role anon;
+do $$
+begin
+  if not exists(select 1 from public.academy_verify_certificate(current_setting('bds.test_certificate_code'))) then
+    raise exception 'Opted-in certificate missing from public registry';
+  end if;
+end;
+$$;
+set local role authenticated;
+select public.academy_set_certificate_sharing(current_setting('bds.test_certificate_code'),false);
+set local role anon;
+do $$
+begin
+  if exists(select 1 from public.academy_verify_certificate(current_setting('bds.test_certificate_code'))) then
+    raise exception 'Certificate still public after opt-out';
+  end if;
 end;
 $$;
 rollback;
