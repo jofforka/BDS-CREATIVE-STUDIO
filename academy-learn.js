@@ -235,6 +235,36 @@ async function loadAssessments(client, courseId, studentId) {
       const { data, error } = await client.rpc('academy_issue_certificate', { p_course: courseId });
       if (error) throw error;
       output.textContent = 'Certificate issued. Your certificate code is ' + data + '.';
+      const sharing = document.createElement('div');
+      const link = document.createElement('a');
+      link.href = 'academy-verify.html#code=' + encodeURIComponent(data);
+      link.textContent = 'Open public verification page';
+      link.hidden = true;
+      const choices = [true, false].map(share => {
+        const control = document.createElement('button');
+        control.type = 'button';
+        control.textContent = share ? 'Enable public verification' : 'Disable public verification';
+        control.addEventListener('click', async () => {
+          for (const action of sharing.querySelectorAll('button')) action.disabled = true;
+          try {
+            const response = await client.rpc('academy_set_certificate_sharing', { p_code: data, p_share: share });
+            if (response.error) throw response.error;
+            link.hidden = !share;
+            output.textContent = share
+              ? 'Public verification enabled. The registry shares the issue date only. Code: ' + data
+              : 'Public verification disabled. Code: ' + data;
+          } catch {
+            output.textContent = 'Sharing preferences could not be saved. Try again.';
+          } finally {
+            for (const action of sharing.querySelectorAll('button')) action.disabled = false;
+          }
+        });
+        return control;
+      });
+      sharing.append(...choices, link);
+      document.getElementById('learn-certificate-sharing')?.remove();
+      sharing.id = 'learn-certificate-sharing';
+      output.after(sharing);
     } catch (error) { output.textContent = error.message; }
     finally { button.disabled = false; }
   });
