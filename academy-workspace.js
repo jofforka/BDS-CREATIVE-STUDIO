@@ -51,6 +51,22 @@
   }
 
   $('academy-load-courses').addEventListener('click', () => run(load));
+  $('academy-clean-videos').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    run(async client => {
+      const {data, error} = await client.rpc('academy_list_unattached_videos');
+      if (error) throw error;
+      if (!data.length) {
+        status.textContent = 'No older unattached videos available to remove.';
+        return;
+      }
+      if (!confirm('Permanently remove ' + data.length + ' unattached Academy video(s) older than 24 hours?')) return;
+      const removed = await client.storage.from('bds-learning').remove(data.map(row => row.object_path));
+      if (removed.error) throw removed.error;
+      status.textContent = removed.data.length + ' unattached video(s) removed.';
+    }).finally(() => { button.disabled = false; });
+  });
   course.addEventListener('change', chooseCourse);
   module.addEventListener('change', chooseModule);
   lessons.addEventListener('change', chooseLesson);
